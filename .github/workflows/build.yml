@@ -9,14 +9,31 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: '17' }
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with: { gradle-version: '8.13' }
-      - run: |
-          mkdir -p src res/drawable assets
+      - name: Build
+        run: |
+          mkdir -p src res/drawable assets out
           cp MainActivity.java src/
           cp icon.xml res/drawable/
           cp index.html three.min.js assets/
           gradle assembleRelease bundleRelease --no-daemon
-      - run: gh release create "v${{ github.run_number }}" build/outputs/apk/release/*.apk build/outputs/bundle/release/*.aab --title "Version ${{ github.run_number }}" --notes "Signed APK and AAB"
+          cp build/outputs/apk/release/*.apk out/GameWorld3D.apk
+          cp build/outputs/bundle/release/*.aab out/GameWorld3D.aab
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          path: out/GameWorld3D.apk
+          archive: false
+      - name: Upload AAB
+        uses: actions/upload-artifact@v7
+        with:
+          path: out/GameWorld3D.aab
+          archive: false
+      - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ github.run_number }}"
+          gh release create "$TAG" out/* --title "Version ${{ github.run_number }}" --notes "Signed APK and AAB" || gh release upload "$TAG" out/* --clobber
+          echo "## [⬇️ دانلود APK](${{ github.server_url }}/${{ github.repository }}/releases/download/$TAG/GameWorld3D.apk)" >> "$GITHUB_STEP_SUMMARY"

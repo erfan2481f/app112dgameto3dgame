@@ -1,1 +1,22 @@
-
+name: Build signed APK
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.13' }
+      - run: |
+          mkdir -p src res/drawable assets
+          cp MainActivity.java src/
+          cp icon.xml res/drawable/
+          cp index.html three.min.js assets/
+          gradle assembleRelease bundleRelease --no-daemon
+      - run: gh release create "v${{ github.run_number }}" build/outputs/apk/release/*.apk build/outputs/bundle/release/*.aab --title "Version ${{ github.run_number }}" --notes "Signed APK and AAB"
+        env:
+          GH_TOKEN: ${{ github.token }}
